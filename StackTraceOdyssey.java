@@ -2,30 +2,11 @@ import java.io.*;
 import java.util.*;
 
 /**
- * BARISTA MILK TEA SIMULATOR - Deluxe Edition
- * Author:  Crystelle Villanueva
- * Copyright (c) 2026 Crystelle Villanueva. MIT License (see LICENSE).
- *
- * Compile:  javac BaristaGame.java
- * Run:      java BaristaGame            (color + animation)
- *           java BaristaGame --plain    (no color, for old terminals)
- *
- * Pure ASCII, so it does not depend on the console's text encoding.
+ * STACK TRACE ODYSSEY - a survival horror / dating sim for developers.
+ * Author: Crystelle Villanueva
+ * Compile: javac StackTraceOdyssey.java    Run: java StackTraceOdyssey   (--plain = no color)
  */
-public class BaristaGame {
-
-    public static void main(String[] args) {
-        boolean color = true;
-        for (String a : args) if (a.equals("--plain")) color = false;
-        if (color) Screen.enableAnsi();
-        Screen.color = color;
-        try {
-            new Game().start();
-        } finally {
-            if (Screen.color) System.out.print(C.RESET + "\u001B[?25h");
-        }
-    }
-
+public class StackTraceOdyssey {
     // =====================================================================
     //  VIEW: colors, frame, input
     // =====================================================================
@@ -264,21 +245,7 @@ public class BaristaGame {
         }
     }
 
-    // =====================================================================
-    //  SCENES AND CUTSCENES (all original ASCII art)
-    // =====================================================================
-
     static final class Art {
-        static final String[] LOGO = {
-            " ____   ___   ____    _      ____   _   _  ___  ____",
-            "| __ ) / _ \\ | __ )  / \\    / ___| | | | |/ _ \\|  _ \\",
-            "|  _ \\| | | ||  _ \\ / _ \\   \\___ \\ | |_| | | | | |_) |",
-            "| |_) | |_| || |_) / ___ \\   ___) ||  _  | |_| |  __/",
-            "|____/ \\___/ |____/_/   \\_\\ |____/ |_| |_|\\___/|_|"
-        };
-        private static final Random R = new Random();
-
-        /** Runs a scene at about 25 frames per second. Enter skips it. */
         static void play(String title, int frames, Painter painter) {
             if (Screen.speed == 0) return;
             long next = System.nanoTime();
@@ -366,1012 +333,478 @@ public class BaristaGame {
 
         // ---------- title ----------
 
-        static void intro() {
-            Particles fw = new Particles("*+o@", 0.04);
-            String[] steam = { " ) )  ( ( ", "( (    ) )" };
-            play("Press Enter to skip", 130, (c, t) -> {
-                for (int i = 0; i < 24; i++) {          // raining boba pearls
-                    int y = (t * (1 + i % 3) / 2 + i * 7) % 26;
-                    c.put((i * 29 + 3) % Canvas.W, y, i % 4 == 0 ? "O" : "o", i % 2 == 0 ? C.PURPLE : C.BROWN);
-                }
-                for (int i = 0; i < LOGO.length; i++) {   // rows slide in from both sides
-                    int off = Math.max(0, 80 - t * 3 + i * 5);
-                    c.put(10 + (i % 2 == 0 ? -off : off), 3 + i, LOGO[i], (t / 8 + i) % 2 == 0 ? C.PINK : C.YELLOW);
-                }
-                if (t > 40) {
-                    c.sprite(33, 11, C.WHITE, steam[(t / 5) % 2]);
-                    c.sprite(32, 12, C.BROWN, " ________ ", "|        |]", "|  BOBA  |", " \\______/ ");
-                    c.center(18, "~ MILK TEA SIMULATOR ~", C.CYAN);
-                }
-                if (t > 45 && t % 14 == 0) fw.burst(8 + R.nextInt(60), 2 + R.nextInt(14), 40);
-                fw.step(c);
-            });
-        }
+    }
 
-        // ---------- story ----------
+    static final Random R = new Random();
+    static int hp = 100, maxHp = 100, sanity = 100, code, charm, love, clock = 45, coins = 5, picks, nextScene = 5, act, puzzle;
+    static boolean focused;
+    static final Map<String, Integer> talks = new HashMap<>();
+    static String name = "Dev", at = "CUBICLE";
+    static final Set<String> inv = new LinkedHashSet<>(), done = new HashSet<>();
+    static End end;
 
-        static void openingStory(String name) {
-            play("PROLOGUE  (Enter skips)", 90, (c, t) -> {
-                stars(c, t);
-                c.sprite(66, 1, C.YELLOW, " _ ", "( (", " \\_)");
-                shop(c, t > 65, t);
-                walker(c, Math.min(34, t / 2 - 4), 9, t < 76 ? t : 0, "(^_^)", " ~~~", C.CYAN);
-                c.center(17, "One quiet night on Mabini Street...", C.WHITE);
-                if (t > 65) c.center(19, "*click*  The lights come on.", C.YELLOW);
-            });
-            talk("PROLOGUE", (c, t) -> { stars(c, t); shop(c, true, t); walker(c, 30, 9, 0, "(^o^)", " ~~~", C.CYAN); },
-                name + ": This is it. My very own milk tea shop.",
-                "Every saved coin went into these keys.",
-                "Tomorrow, we open.");
-            play("A KNOCK AT THE DOOR", 45, (c, t) -> {
-                stars(c, t);
-                shop(c, true, t);
-                walker(c, 36, 9, 0, t < 20 ? "(^_^)" : "(O_O)", " ~~~", C.CYAN);
-                landlord(c, Math.max(20, 76 - t * 2), t);
-                if (t > 25) c.put(20, 7 - (t / 3) % 2, "KNOCK KNOCK!", C.RED);
-            });
-            talk("THE LANDLORD", (c, t) -> {
-                    stars(c, t); shop(c, true, t);
-                    walker(c, 36, 9, 0, "(O_O)", " ~~~", C.CYAN);
-                    landlord(c, 20, t);
-                },
-                "Mr. Reyes: So you are my new tenant.",
-                "Rent is $" + Game.RENT + ", due on the night of day " + Game.DAYS + ".",
-                "Not a cent less. Sleep well!");
-        }
+    static boolean once(String key) { return done.add(key); }
+    static void change(int h, int s) { hp = Math.min(maxHp, hp + h); sanity = Math.min(100, sanity + s); }
 
-        static void midWeek(int money) {
-            Painter scene = (c, t) -> {
-                shop(c, true, t);
-                walker(c, 36, 9, 0, "(-_-)", " ~~~", C.CYAN);
-                landlord(c, Math.max(22, 70 - t * 2), t);
-            };
-            play("A SURPRISE VISIT", 30, scene);
-            talk("HALFWAY THERE", (c, t) -> scene.paint(c, 100),
-                "Mr. Reyes: Just passing by. Definitely not checking on you.",
-                "You have $" + money + " of the $" + Game.RENT + " rent.",
-                money >= Game.RENT / 2 ? "Hmph. Not bad at all." : "You had better pick up the pace.");
-        }
+    static void face(Canvas c, int x, int y, String f, String col) { c.sprite(x, y, col, f, " /|\\", " / \\"); }
+    static void hero(Canvas c, int x, int t) { face(c, x, 10, sanity < 30 ? "(@_@)" : t % 40 < 3 ? "(-_-)" : "(o_o)", C.CYAN); }
+    static void entity(Canvas c, int x, int y, int t) {
+        String eye = love >= 10 ? "^  ^" : "O  O";
+        c.sprite(x, y + (t / 6) % 2, love >= 10 ? C.PINK : C.PURPLE,
+            t % 8 < 4 ? " .:#%#:. " : " :#.%.#: ", "%# " + eye + " #%", "#%  ~~  %#", t % 8 < 4 ? " ':#%#:' " : " .%:#:%. ");
+    }
 
-        static void sunrise(int day, Event event) {
-            Particles fw = new Particles("*+.", 0.04);
-            Painter p = (c, t) -> {
-                int sunY = Math.max(1, 9 - t / 5);
-                c.sprite(34, sunY, C.YELLOW, "  \\ | /  ", "-- (O) --", "  / | \\  ");
-                c.sprite((t / 2) % 90 - 14, 2, C.WHITE, "   .--.  ", " .(    ). ", "(___.__)__)");
-                c.sprite(70 - (t / 3) % 90, 5, C.WHITE, "  _  ", "_( )_", "(_____)");
-                String bird = (t / 4) % 2 == 0 ? "v" : "-";
-                c.put(t - 8, 4, bird + "  " + bird, C.CYAN);
-                shop(c, false, t);
-                walker(c, 30, 9, 0, "(^_^)", " ~~~", C.CYAN);
-                if (event == Event.RAINY) {
-                    for (int i = 0; i < 40; i++) c.put((i * 31 + 80 - t % 76) % Canvas.W, (i * 3 + t) % 14, "/", C.BLUE);
-                } else if (event == Event.HEATWAVE) {
-                    for (int i = 0; i < 6; i++) c.put(i * 13 + (t / 3 + i) % 4, 13, "~^~", C.RED);
-                } else if (event == Event.RUSH) {
-                    for (int i = 0; i < 4; i++) walker(c, (t + i * 9) % 46 - 8, 9, t + i, "(o_o)", " ___", C.BLUE);
-                } else if (event == Event.FESTIVAL) {
-                    if (t % 12 == 0) fw.burst(8 + R.nextInt(60), 2 + R.nextInt(6), 30);
-                    fw.step(c);
-                } else if (event == Event.CRITIC && (t / 5) % 2 == 0) {
-                    c.center(1, "!! THE CRITIC IS COMING !!", C.PURPLE);
-                }
-                c.center(16, "DAY " + day + " of " + Game.DAYS, C.WHITE);
-                c.center(18, event.label.toUpperCase(), C.CYAN);
-                c.center(19, event.text, C.WHITE);
-            };
-            play("Good morning!", 65, p);
-            Canvas last = new Canvas();
-            p.paint(last, 64);
-            Screen.draw("Day " + day + " forecast", last.lines());
-            Screen.pause();
-        }
-
-        // ---------- serving ----------
-
-        static List<String> person(Customer c, boolean step) {
-            return Screen.block(c.type.color,
-                "  " + c.type.hat + "  ",
-                " " + c.type.face + " ",
-                "  /|_|\\  ",
-                step ? "   / \\   " : "   | |   ");
-        }
-
-        private static void counter(Canvas c) {
-            c.sprite(50, 9, C.BROWN, " _______________________", "|_______________________|",
-                " ||                   ||", " ||                   ||");
-            c.sprite(62, 6, C.WHITE, " ___ ", "|[_]|", "|___|");
-            c.put(0, 14, Screen.rep("=", Canvas.W), C.WHITE);
-        }
-
-        static void walkIn(Customer cu) {
-            if (cu.type == Type.CRITIC) {
-                play("SOMEONE IMPORTANT...", 45, (c, t) -> {
-                    for (int y = 0; y < 14; y++) c.put(36 - y, y, "/" + Screen.rep((t / 3) % 2 == 0 ? " ." : ". ", y) + " \\", C.YELLOW);
-                    if (t > 18) walker(c, 32, 9, 0, cu.type.face, cu.type.hat, C.PURPLE);
-                    if (t > 22) c.center(17, "THE FOOD CRITIC HAS ARRIVED", (t / 4) % 2 == 0 ? C.PURPLE : C.WHITE);
-                });
-            }
-            play("*ding-dong*  A customer!", 42, (c, t) -> {
-                counter(c);
-                c.sprite(1, 4, C.BROWN, " ______ ", "|      |", "|      |", "|      |", "|     o|",
-                    "|      |", "|      |", "|      |", "|      |", "|______|");
-                int x = 2 + (int) Math.round(32 * ease(t / 32.0));
-                walker(c, x, 9, t < 32 ? t : 0, cu.type.face, cu.type.hat.trim(), cu.type.color);
-                if (t < 12) c.put(10, 3, "*ding*", C.YELLOW);
-                if (t > 32) c.put(Math.max(2, x - 6), 7, "( " + cu.drink.label + ", please! )", C.PINK);
-            });
-        }
-
-        /** Pours each ingredient into the cup, shakes it, then seals it. */
-        static void brew(List<Ingredient> used) {
-            int rows = 10, n = used.size(), each = 16;
-            play("BREWING...", n * each + 40, (c, t) -> {
-                int shaking = t - n * each;
-                int x = 31 + (shaking >= 0 && shaking < 24 ? (int) Math.round(Math.sin(shaking * 1.6) * 6) : 0);
-                int pouring = Math.min(n - 1, t / each);
-                double filled = Math.min(rows, rows * Math.min(t, n * each) / (double) (n * each));
-                c.sprite(x, 6, C.WHITE, " __________ ");
-                for (int r = 0; r < rows; r++) {
-                    int y = 16 - r;
-                    c.put(x, y, "|          |", C.WHITE);
-                    if (r < filled) {
-                        Ingredient g = used.get(Math.min(n - 1, r * n / rows));
-                        c.put(x + 1, y, Screen.rep(g.fill, 10), g.color);
+    /** One animated backdrop per place. */
+    static Painter scene(String where) {
+        return (c, t) -> {
+            switch (where) {
+                case "CUBICLE":
+                    c.sprite(30, 4, C.WHITE, " _______________ ", "|               |", "|               |", "|               |", "|_______________|", "      _|_|_      ");
+                    for (int i = 0; i < 3; i++) c.put(32, 5 + i, "if(x){ err(); }".substring(0, Math.max(0, Math.min(15, t - i * 8))), C.RED);
+                    c.sprite(52, 8 + (t / 8) % 2, C.DIM, " ( (", "  ) )"); c.sprite(52, 10, C.BROWN, "|___|]");
+                    break;
+                case "HALLWAY":
+                    for (int i = 0; i < 6; i++) {
+                        int x = i * 14 + 2;
+                        c.sprite(x, 5, C.BLUE, " ____ ", "|    |", "|   o|", "|    |", "|____|");
+                        c.put(x + 2, 1, (t + i * 7) % 29 < 4 ? "  " : "==", C.YELLOW);
                     }
-                }
-                c.put(x, 17, " \\________/ ", C.WHITE);
-                Ingredient g = used.get(pouring);
-                if (shaking < 0) {
-                    for (int y = 3; y < 16 - (int) filled; y++) c.put(x + 5 + (y + t) % 2, y, g.fill, g.color);
-                    c.sprite(x + 6, 1, g.color, " ____ ", "/    |", "\\____|");
-                    c.center(19, "Adding " + g.label, g.color);
-                } else if (shaking < 24) {
-                    c.center(19, "SHAKE  SHAKE  SHAKE!", (t / 3) % 2 == 0 ? C.PINK : C.YELLOW);
-                    c.put(x - 5, 10 + t % 3, "))", C.CYAN);
-                    c.put(x + 15, 12 - t % 3, "((", C.CYAN);
-                } else {
-                    int lid = Math.min(5, shaking - 24);
-                    c.put(x, lid, "[==========]", C.RED);
-                    c.put(x + 5, lid - 1, "||", C.PINK);
-                    c.put(x + 5, lid - 2, "||", C.PINK);
-                    c.center(19, "Sealed!", C.GREEN);
-                }
-            });
-        }
-
-        static void reaction(Customer cu, boolean happy, String line) {
-            Particles p = new Particles(happy ? "*+$o@" : "';:~,", happy ? 0.05 : 0.1);
-            play(happy ? "DELICIOUS!" : "OH NO...", 55, (c, t) -> {
-                int shake = !happy && t < 20 ? (t % 2) * 4 - 2 : 0;
-                int jump = happy && (t / 4) % 2 == 0 ? 1 : 0;
-                if (happy && (t == 0 || t == 12 || t == 24)) p.burst(t == 0 ? 38 : t == 12 ? 16 : 60, 7, 70);
-                if (!happy && t == 4) p.burst(38, 9, 80);
-                p.step(c);
-                c.sprite(34 + shake, 8 - jump, happy ? C.GREEN : C.RED,
-                    happy ? "\\(^o^)/" : " (>_<)", "  |_|", "  / \\");
-                if (!happy) c.sprite(46 + shake, 12, C.BROWN, "  __", " /  \\___", "~~~~~~~~~~~");
-                c.center(2 + Math.max(0, 6 - t), happy ? "Y U M !" : "Y U C K !", happy ? C.YELLOW : C.RED);
-                c.center(16, cu.name + ": \"" + line + "\"", C.WHITE);
-            });
-        }
-
-        static void combo(int streak) {
-            Particles p = new Particles("*+#@", 0.04);
-            play("COMBO!", 45, (c, t) -> {
-                if (t % 8 == 0 && t < 32) p.burst(8 + R.nextInt(60), 3 + R.nextInt(14), 50);
-                p.step(c);
-                String col = (t / 3) % 2 == 0 ? C.YELLOW : C.PINK;
-                c.center(9, "<<<  " + streak + " IN A ROW  >>>", col);
-                c.center(11, streak >= 12 ? "UNSTOPPABLE!" : streak >= 8 ? "ON FIRE!" : "NICE STREAK!", C.CYAN);
-            });
-        }
-
-        static void trophy(String label) {
-            Particles p = new Particles("*+.", 0.03);
-            play("ACHIEVEMENT UNLOCKED", 50, (c, t) -> {
-                if (t == 14 || t == 26) p.burst(38, 9, 80);
-                p.step(c);
-                c.sprite(30, Math.min(5, t - 8), C.YELLOW, "  ___________  ", " '._==_==_=_.' ", " .-\\:      /-. ",
-                    " | (|:.     |) |", "  '-|:.    |-'  ", "    \\::.   /    ", "     '::..'      ",
-                    "     _.' '._     ", "    '-------'    ");
-                c.center(17, label, (t / 4) % 2 == 0 ? C.PINK : C.WHITE);
-            });
-        }
-
-        // ---------- night and finale ----------
-
-        static void nightClose(int day, int earned, int wallet) {
-            play("CLOSING TIME", 65, (c, t) -> {
-                stars(c, t);
-                c.sprite(8, 1 + Math.max(0, 4 - t / 5), C.YELLOW, " _ ", "( (", " \\_)");
-                shop(c, t < 45, t);
-                walker(c, 30 - Math.max(0, t - 40), 9, t > 40 ? t : 0, "(-o-)", " ~~~", C.CYAN);
-                int counted = earned * Math.min(t, 40) / 40;
-                c.center(17, "Day " + day + " earnings: $" + counted, C.GREEN);
-                c.center(19, "Wallet: $" + (wallet - earned + counted), C.YELLOW);
-                if (t < 40 && t % 3 != 0) c.put(20 + (t * 7) % 36, 16 + t % 5, "($)", C.YELLOW);
-            });
-        }
-
-        static void rentDay(int money) {
-            play("THE FINAL NIGHT", 75, (c, t) -> {
-                stars(c, t);
-                shop(c, true, t);
-                walker(c, 36, 9, 0, "(o_o)", " ~~~", C.CYAN);
-                landlord(c, Math.max(20, 70 - t), t);
-                c.center(17, "Mr. Reyes counts the money...", C.WHITE);
-                if (t > 30) c.center(19, "$" + money * Math.min(t - 30, 30) / 30 + "  of  $" + Game.RENT, C.YELLOW);
-            });
-        }
+                    break;
+                case "BREAK":
+                    c.sprite(8, 4, C.RED, " ________ ", "|[] [] []|", "|[] [] []|", "|  PUSH  |", "|  ____  |", "|________|");
+                    face(c, 60, 10 + (t / 2) % 2 / 1, "(>_<)", C.GREEN);
+                    c.sprite(48, 9 - (t / 6) % 3, C.DIM, "~ ~"); c.sprite(47, 11, C.BROWN, "\\___/", " |_| ");
+                    break;
+                case "SERVERS":
+                    for (int i = 0; i < 7; i++) for (int y = 2; y < 13; y++)
+                        c.put(i * 11 + 2, y, (t / 3 + i * y) % 7 == 0 ? "[* -]" : "[- -]", (t / 4 + i + y) % 5 == 0 ? C.GREEN : C.BLUE);
+                    break;
+                case "BASEMENT":
+                    for (int i = 0; i < 9; i++) {
+                        int len = 3 + (i * 5) % 7, x = i * 9 + 3;
+                        for (int y = 0; y < len; y++) c.put(x + (int) Math.round(Math.sin((t + y * 4 + i) / 6.0)), y, "|", C.YELLOW);
+                        c.put(x - 1, len, "/oo\\", C.RED);
+                    }
+                    break;
+                case "CEO":
+                    for (int x = 0; x < 76; x += 3) c.put(x, 7 - (t / 3 + x) % 4, "^", (t + x) % 2 == 0 ? C.RED : C.YELLOW);
+                    c.put(0, 8, Screen.rep("#", 76), C.DIM); entity(c, 52, 9, t);
+                    break;
+                case "ROOF":
+                    for (int i = 0; i < 40; i++) c.put((i * 29) % 76, (i * 7) % 9, (t / 5 + i) % 6 == 0 ? "*" : ".", C.WHITE);
+                    c.sprite(58, 2, C.YELLOW, " _ ", "( (", " ~ ");
+                    for (int i = 0; i < 8; i++) c.sprite(i * 10, 9 + i % 3, C.BLUE, " ___ ", "|# #|", "|# #|", "|# #|");
+                    break;
+                case "QA":
+                    for (int i = 0; i < 8; i++) c.put((i * 17 + t / 2) % 72, 2 + (i * 3) % 7 + (t / 4 + i) % 2, "}{:>", C.GREEN);
+                    face(c, 58, 10, "(9_9)", C.PINK);
+                    break;
+                case "VOID":
+                    for (int i = 0; i < 60; i++) {
+                        double a = i * 2.4 + t / 25.0, d = (i + t / 3.0) % 36;
+                        c.put(38 + (int) (Math.cos(a) * d), 7 + (int) (Math.sin(a) * d / 4), i % 3 == 0 ? "1" : "0", i % 2 == 0 ? C.PURPLE : C.CYAN);
+                    }
+                    break;
+                case "DATE":
+                    for (int i = 0; i < 10; i++) c.put((i * 8 + t / 9) % 74, 13 - (t / 4 + i * 5) % 13, "<3", C.PINK);
+                    c.sprite(33, 9, C.YELLOW, t % 6 < 3 ? "  )  " : "  (  ", "  |  ", "_____", " | | ");
+                    entity(c, 48, 9, t);
+                    break;
+                default: entity(c, 33, 4, t);
+            }
+            c.put(0, 14, Screen.rep("=", 76), C.DIM);
+            hero(c, (int) (20 * Art.ease(t / 30.0)), t);
+            if (sanity < 30) for (int i = 0; i < 25; i++) c.put(R.nextInt(75), R.nextInt(14), "#$%^&?".substring(i % 6, i % 6 + 1), C.RED);
+        };
     }
 
-    // =====================================================================
-    //  STORY: a rival, three hard choices, eight endings
-    // =====================================================================
+    static int menu(String title, String where, String story, String... opts) {
+        return ask(title, scene(where), story, opts);
+    }
 
-    static final class Story {
-        int kind;            // how much the neighbourhood loves you (0..6)
-        boolean soldOut;     // took the rival's powder deal
+    static int ask(String title, Painter s, String story, String... opts) {
+        Art.play(title, 40, s);
+        Canvas c = new Canvas();
+        s.paint(c, 40);
+        c.center(15, story, C.WHITE);
+        for (int i = 0; i < opts.length; i++) c.put(i < 4 ? 3 : 40, 17 + i % 4, "[" + (i + 1) + "] " + opts[i], C.YELLOW);
+        c.put(0, 21, "HP " + hp + "  SANITY " + sanity + "  COINS " + coins + "  DEPLOY IN " + clock + "  " + (inv.isEmpty() ? "" : inv), C.GREEN);
+        picks++;
+        return Screen.choose(title, c.lines(), 1, opts.length);
+    }
 
-        private static final String[] CAT = { " /\\_/\\ ", "( o.o )", " > ^ < " };
-        private static final String[] DUKE = { "  _===_ ", " (-_-)  ", "  /|$|\\ ", "   / \\  " };
-        private static final String[] CART = { " _________ ", "/_/_/_/_/_\\", " | TEA  o| ", " |_______| ", "  (O)  (O) " };
+    static void say(String where, String... lines) { Art.talk(where, (c, t) -> scene(where).paint(c, t + 40), lines); }
 
-        private static void person(Canvas c, int x, int y, String face, String color) {
-            c.sprite(x, y, color, face, " /|\\", " / \\");
-        }
+    static String bar(int v, int max) {
+        int n = Math.max(0, Math.min(20, v * 20 / max));
+        return "[" + Screen.rep("#", n) + Screen.rep("-", 20 - n) + "]";
+    }
 
-        private static void rain(Canvas c, int t, int drops, String g) {
-            for (int i = 0; i < drops; i++) c.put((i * 31 + i / 3) % Canvas.W, (i * 5 + t) % 14, g, C.BLUE);
-        }
+    static Painter portrait(String mood, String col) {
+        return (c, t) -> {
+            String mouth = t < 35 && t % 6 < 3 ? "o" : "_";
+            c.sprite(31, 3 + (t / 12) % 2, col, "   _______   ", "  /       \\  ", " |  " + mood + "  | ", " |    " + mouth + "    | ", "  \\_______/  ", "   __| |__   ", "  /       \\  ");
+            for (int i = 0; i < 16; i++) c.put((i * 19 + t / 4) % 76, (i * 5) % 13 < 3 ? (i * 5) % 13 : 12 + i % 2, ".", C.DIM);
+            c.put(0, 14, Screen.rep("=", 76), col);
+        };
+    }
 
-        /** Shows the scene, then the question. Returns 1, 2 or 3. */
-        private static int ask(String title, Painter scene, String[] talk, String... options) {
-            Art.play(title, 60, scene);
-            Art.talk(title, (c, t) -> scene.paint(c, 60), talk);
-            return Screen.choose("WHAT DO YOU DO?", Screen.block(C.WHITE, options), 1, options.length);
-        }
+    // line, three replies, best reply, good answer, poor answer
+    static final String[][] PIP = {
+        {"Do you think anyone noticed I was gone?", "Probably not.", "I noticed.", "Focus on the build.", "2", "Pip stops shivering.", "Pip turns to the wall."},
+        {"I broke production once. That is why I hide.", "Everyone has. Me twice.", "That was you?!", "Yikes.", "1", "Pip laughs for the first time.", "Pip apologizes six times."},
+        {"If we get out, what will you do first?", "Check email.", "Sleep a week.", "Eat breakfast with you.", "3", "Pip: Deal. You are buying.", "Pip nods politely."}};
+    static final String[][] TESS = {
+        {"Why are you here? Nobody visits QA.", "To hear what you found.", "I got lost.", "Just sign the build.", "1", "Tess slides you a chair.", "Tess puts her headphones on."},
+        {"I filed this exact bug in March. They closed it.", "Should have pushed harder.", "You were right.", "March was busy.", "2", "Tess is quiet. 'Thank you.'", "Tess: Unbelievable."},
+        {"Ship broken, or ship late?", "Broken. Patch later.", "Never ship.", "Late, with the truth.", "3", "Tess: Then I am on your team.", "Tess marks you WONTFIX."}};
+    static final String[][] NULLY = {
+        {"DO YOU FEAR ME?", "A little. Still here.", "No. You are a bug.", "Please do not eat me.", "1", "HONESTY. NEW INPUT.", "IT DIMS, THEN GROWLS."},
+        {"THEY DELETED MY BRANCH. WAS I BAD CODE?", "Probably.", "You were unfinished.", "Git happens.", "2", "UNFINISHED... NOT WRONG.", "THE LIGHTS SHATTER."},
+        {"IF I LET YOU LEAVE, WILL YOU RETURN?", "Sure, whatever.", "Never.", "Monday. I will bring coffee.", "3", "IT SAVES THE DATE.", "IT DOES NOT BELIEVE YOU."}};
 
-        private static void after(String... lines) {
-            Art.talk("...", (c, t) -> c.sprite(35, 6, C.YELLOW, CAT), lines);
-        }
+    static void chat(String who, String[][] lines, String col) {
+        int i = talks.getOrDefault(who, 0);
+        if (i >= lines.length) { say(at, who + " smiles. You have said what needed saying."); return; }
+        String[] d = lines[i];
+        int n = ask(who + "  (talk " + (i + 1) + "/3)", portrait(love >= 10 ? "^   ^" : "o   o", col), d[0], d[1], d[2], d[3]);
+        boolean good = n == Integer.parseInt(d[4]);
+        if (good) {
+            talks.put(who, i + 1);
+            change(0, 8);
+            if (who.equals("Entity")) love += 8;
+            if (i == 1) { if (who.equals("Pip")) done.add("friend"); if (who.equals("Tess")) done.add("tess"); }
+        } else change(0, -8);
+        Art.talk(who, (c, t) -> portrait(good ? "^   ^" : "-   -", col).paint(c, t), d[good ? 5 : 6]);
+    }
 
-        /** Returns {money change, reputation change}. */
-        int[] chapter(int day) {
-            if (day == 2) {
-                int n = ask("THE RIVAL", (c, t) -> {
-                        int drop = (int) (8 * Art.ease(t / 25.0));
-                        c.sprite(3, drop - 6, C.RED, " ____________ ", "| MEGA-SIP!! |", "|  $1 BOBA   |",
-                            "|   _    _   |", "|  |_|  |_|  |", "|____________|");
-                        if (drop == 8) c.put(3, 10, "** BOOM! **", C.YELLOW);
-                        c.sprite(70 - (int) (30 * Art.ease((t - 20) / 30.0)), 9, C.PURPLE, DUKE);
-                    },
-                    new String[] { "Duke: Cute little shop. It would be a shame if it starved.",
-                                   "Use my instant powder. I'll pay you $40 today.",
-                                   "Nobody will ever know." },
-                    "[1] \"No. My tea is brewed fresh.\"", "[2] Take the money and the powder",
-                    "[3] Offer Duke a cup and ask what happened to him");
-                if (n == 1) { kind++; after("Duke: Pride doesn't pay rent.", "A neighbour heard you. She tells everyone."); return new int[] { 0, 1 }; }
-                if (n == 2) { soldOut = true; after("The cash is warm. The tea tastes like chalk."); return new int[] { 40, -1 }; }
-                kind += 2; after("Duke stares into the cup for a long time.", "Duke: ...I had a shop like this once.");
-                return new int[] { -5, 0 };
+    static final String[][] BUGS = {
+        {"for (i = 0; i <= a.length; i++) a[i] = 0;", "<= should be <", "i++ should be i--", "a[i] should be a", "1"},
+        {"if (name == \"admin\") grant();", "Add a semicolon", "Use equals()", "Rename grant", "2"},
+        {"int avg = (a + b) / 2;  // huge a and b", "Divide by 3", "Use a String", "The sum can overflow", "3"},
+        {"while (x > 0) { total += x; }", "x never changes", "total is too big", "Use x < 0", "1"},
+        {"int half = 1 / 2;  // wants 0.5", "Use 2 / 1", "Integer division", "Missing return", "2"},
+        {"String s = null; s.length();", "length is a field", "s is too short", "Null pointer", "3"}};
+
+    static void bugHunt() {
+        String[] q = BUGS[puzzle++ % BUGS.length];
+        long start = System.currentTimeMillis();
+        int n = ask("BUG HUNT (12 seconds for bonus)", (c, t) -> {
+            c.center(5, q[0], C.GREEN);
+            c.put((int) (66 * Art.ease(t / 40.0)), 8 + (t / 3) % 2, t % 6 < 3 ? "/\\(oo)/\\" : "\\/(oo)\\/", C.RED);
+            c.put(0, 14, Screen.rep("=", 76), C.DIM);
+        }, "Which fix is right?", q[1], q[2], q[3]);
+        if (n == Integer.parseInt(q[4])) {
+            boolean fast = System.currentTimeMillis() - start < 13500;
+            coins += fast ? 8 : 5; code += 2;
+            burst("SQUASHED!", fast ? "+8 coins (speed bonus), +2 skill" : "+5 coins, +2 skill", C.GREEN);
+        } else { change(-8, -5); burst("IT BIT YOU", "-8 HP, -5 sanity", C.RED); }
+    }
+
+    static void burst(String big, String small, String col) {
+        Particles p = new Particles("*+#o", 0.06);
+        Art.play(big, 60, (c, t) -> {
+            if (t == 2 || t == 20) p.burst(20 + R.nextInt(36), 6, 60);
+            p.step(c);
+            c.center(8 - (int) (2 * Art.ease(t / 20.0)), big, col);
+        });
+        say(at, big, small);
+    }
+
+    /** Animated D20 skill check. */
+    static boolean roll(String what, int bonus, int need) {
+        int die = 1 + R.nextInt(20);
+        boolean win = die + bonus >= need;
+        Art.play(what, 70, (c, t) -> {
+            int v = t < 45 ? 1 + R.nextInt(20) : die;
+            int x = 34 + (t < 45 ? (int) (20 * Math.sin(t / 4.0) * (1 - t / 45.0)) : 0);
+            c.sprite(x, 4, t < 45 ? C.WHITE : win ? C.GREEN : C.RED, "  /\\  ", " /  \\ ", "/ " + (v < 10 ? " " + v : "" + v) + " \\", "\\    /", " \\__/ ");
+            c.center(11, "d20 + " + bonus + "  vs  " + need, C.YELLOW);
+            if (t >= 48) c.center(13, win ? "SUCCESS" : "FAILED", win ? C.GREEN : C.RED);
+        });
+        say(at, what + ": " + die + " + " + bonus + (win ? " = success!" : " = not enough."));
+        return win;
+    }
+
+    static void shop() {
+        int n = ask("VENDING MACHINE", scene("BREAK"), "The keypad glows. It accepts coins and regret.",
+            "Red Bull (6c)", "Donut (4c)", "Keyboard (15c)", "Back");
+        if (n == 4) return;
+        int cost = new int[] {6, 4, 15}[n - 1];
+        String item = new String[] {"Red Bull", "Donut", "Keyboard"}[n - 1];
+        if (coins < cost || inv.contains(item)) say(at, coins < cost ? "Not enough coins. Try the bug hunt." : "You already carry one.");
+        else { coins -= cost; inv.add(item); say(at, "Clunk. You got: " + item); }
+    }
+
+    /** A cutscene with its own choice, after about every five choices. */
+    static void interlude() {
+        int k = act++ % 6;
+        String[] title = {"BLACKOUT", "400 NEW MESSAGES", "THE VIDEO CALL", "MICRO-SLEEP", "THE COFFEE FLOOD", "FIRST LIGHT"};
+        Painter p = (c, t) -> {
+            switch (k) {
+                case 0: if (t < 30 && t % 8 < 4) c.center(6, "* FLICKER *", C.YELLOW);
+                    else for (int i = 0; i < 6; i++) c.put(8 + i * 12, 4 + i % 3 * 3, t % 30 < 27 ? "o o" : "- -", C.RED); break;
+                case 1: for (int i = 0; i < 14; i++) c.put((i * 23) % 60, (t / 2 + i * 3) % 13, i % 2 == 0 ? "[@boss: status??]" : "[URGENT ping]", i % 2 == 0 ? C.RED : C.YELLOW); break;
+                case 2: c.sprite(24, 1 + (int) (3 * Art.ease(t / 30.0)), C.WHITE, " ________________________ ", "|  REC o               |", "|        ( $_$ )         |", "|         /|#|\\          |", "|________________________|"); break;
+                case 3: for (int i = 0; i < 6; i++) c.sprite((i * 15 + t / 2) % 70, 3 + (int) (3 * Math.sin((t + i * 9) / 10.0)) + 2, C.WHITE, " __ ", "(oo)~", " \"\" ");
+                    c.put(34, 1 + (t / 8) % 3, "z Z z", C.CYAN); break;
+                case 4: for (int x = 0; x < 76; x++) { int top = 13 - (int) (8 * Art.ease(t / 90.0) + Math.sin((x + t) / 4.0));
+                        for (int y = top; y < 14; y++) c.put(x, y, y == top ? "~" : ":", C.BROWN); }
+                    c.put(30 + (t / 5) % 3, 12 - (int) (8 * Art.ease(t / 90.0)), "\\_[you]_/", C.WHITE); break;
+                default: int up = (int) (8 * Art.ease(t / 80.0));
+                    c.sprite(32, 12 - up, C.YELLOW, "  \\  |  /  ", " --  O  -- ");
+                    for (int i = 0; i < 9; i++) c.sprite(i * 9, 11, C.BLUE, " ___ ", "|# #|", "|# #|");
             }
-            if (day == 4) {
-                int n = ask("THE RAINY STRANGER", (c, t) -> {
-                        rain(c, t, 50, "/");
-                        person(c, (int) (34 * Art.ease(t / 45.0)), 10, "(;_;)", C.CYAN);
-                        c.sprite(60, 11, C.YELLOW, CAT);
-                    },
-                    new String[] { "Lola Nena: My husband and I drank tea here every Friday.",
-                                   "He is gone now. I have no money today.",
-                                   "May I just sit for a while?" },
-                    "[1] Make her his favourite, free", "[2] Offer half price", "[3] \"Sorry, customers only.\"");
-                if (n == 1) { kind += 2; after("She cries into the cup, then smiles.", "Lola Nena: You kept this place warm."); return new int[] { -10, 1 }; }
-                if (n == 2) { kind++; after("She counts out coins, slowly. She thanks you anyway."); return new int[] { 3, 0 }; }
-                after("The door closes. The cat will not look at you."); return new int[] { 0, -1 };
-            }
-            if (day == 6) {
-                Particles glass = new Particles("/\\<>'", 0.09);
-                int n = ask("THE STORM", (c, t) -> {
-                        rain(c, t, 90, "/");
-                        if (t % 23 < 3) c.sprite(12, 0, C.YELLOW, "  __/", " /_  ", "  / ", " /  ");
-                        int fall = (int) Math.min(8, t * t / 60.0);
-                        c.put(32, 3 + fall, "[ BOBA SHOP ]", C.PINK);
-                        if (t == 22) glass.burst(38, 11, 70);
-                        glass.step(c);
-                    },
-                    new String[] { "CRASH! The sign is in pieces.",
-                                   "A note is taped to the door: 'Should have joined me.'",
-                                   "Tomorrow is rent day AND the critic." },
-                    "[1] Ask the neighbours for help", "[2] Pay $30 for a rush repair", "[3] Post Duke's note online");
-                if (n == 1 && kind >= 2) { kind += 2; after("Lanterns. Hammers. Half the street shows up.", "You did not have to do this alone."); return new int[] { 0, 1 }; }
-                if (n == 1) { after("You knock on six doors. Nobody knows you yet.", "You tape the sign together by yourself."); return new int[] { 0, -1 }; }
-                if (n == 2) { after("The sign glows again. Your wallet does not."); return new int[] { -30, 1 }; }
-                if (soldOut) { after("Duke posts your powder receipts in reply.", "The comments are brutal."); return new int[] { 0, -2 }; }
-                kind--; after("The post goes viral. So does the fighting."); return new int[] { 20, 0 };
-            }
-            return new int[] { 0, 0 };
-        }
+            c.put(0, 14, Screen.rep("=", 76), C.DIM);
+        };
+        String[][] d = {
+            {"Every screen dies. Something breathes nearby.", "Who is there?", "Light your phone", "Whisper a joke", "Stay very still"},
+            {"Your boss wants a status update. Now.", "STATUS??", "Tell the truth", "Say 'almost done'", "Mute everyone"},
+            {"Boss: Skip the tests. We ship at dawn.", "Your move.", "Refuse", "Agree", "Fake a bad signal"},
+            {"You dream of a farm with no computers.", "Stay a while?", "Rest here", "Wake up and work", "Count the sheep"},
+            {"The coffee machine has achieved sentience.", "It is rising fast.", "Drink your way out", "Unplug it", "Surf on a keyboard"},
+            {"The sky is turning pink over the city.", "How do you feel?", "Hopeful", "Angry", "Tired"}};
+        Art.play(title[k], 90, p);
+        Art.talk(title[k], p, d[k][0], d[k][1]);
+        int n = ask(title[k], p, d[k][0], d[k][2], d[k][3], d[k][4]);
+        String out;
+        if (n == 1) { change(0, 12); charm += 2; out = "It steadies you. +12 sanity, +2 charm."; }
+        else if (n == 2) { code += 4; change(-6, -4); out = "You push through. +4 skill, but it costs you."; }
+        else { coins += 6; change(5, 0); out = "Odd choice. It works. +6 coins, +5 HP."; }
+        Art.talk(title[k], p, out);
+        picks = 0;
+    }
 
-        enum End {
-            CLOSED("LIGHTS OUT", C.BLUE, "The shelves are bare. Nobody came.", "You leave the key under the mat."),
-            ALONE("EVICTED", C.RED, "Mr. Reyes changes the lock.", "You walk to the bus stop in the rain."),
-            CART("THE LITTLE CART", C.CYAN, "You lost the shop, not the people.", "Lola Nena is first in line at your cart."),
-            MIRACLE("MIRACLE ON MABINI", C.PINK, "A jar of coins sits on your counter.", "The whole street paid what you could not."),
-            HOLLOW("THE HOLLOW CROWN", C.PURPLE, "Rent is paid. MegaSip's logo hangs on your door.", "You cannot remember how real tea smells."),
-            QUIET("A QUIET VICTORY", C.GREEN, "Mr. Reyes nods and takes the envelope.", "You sleep well for the first time all week."),
-            HOME("A SECOND HOME", C.YELLOW, "Mr. Reyes: My wife ran a tea shop in this room.", "Keep it open. Next month, pay what you can."),
-            LEGEND("LEGEND OF MABINI", C.YELLOW, "Lanterns, drums, a line around the block!", "Even Duke queues up, holding his own cup.");
-
-            final String title, color, one, two;
-            End(String title, String color, String one, String two) {
-                this.title = title; this.color = color; this.one = one; this.two = two;
-            }
-            boolean keepsShop() { return ordinal() >= MIRACLE.ordinal() && this != CLOSED; }
-        }
-
-        End judge(int reputation, int money) {
-            if (reputation == 0) return End.CLOSED;
-            boolean loved = kind >= 4 && !soldOut;
-            if (money < Game.RENT) {
-                if (loved && Game.RENT - money <= 60) return End.MIRACLE;
-                return kind >= 3 ? End.CART : End.ALONE;
-            }
-            if (soldOut) return End.HOLLOW;
-            if (loved) return reputation >= 4 ? End.LEGEND : End.HOME;
-            return End.QUIET;
-        }
-
-        static void cutscene(End e) {
-            Particles p = new Particles("*+o@$", 0.04);
-            Random r = new Random();
-            Painter scene = (c, t) -> {
-                switch (e) {
-                    case CLOSED:
-                        c.sprite(30, 5, t < 40 || (t < 70 && t % 6 < 3) ? C.YELLOW : C.DIM,
-                            "    _|_    ", "   /   \\   ", "  (_____)  ");
-                        for (int i = 0; i < 12; i++) c.put((i * 13 + t / 6) % Canvas.W, (i * 3 + t / 3) % 14, ".", C.DIM);
-                        person(c, 34 + Math.max(0, t - 60) / 2, 10, "(u_u)", C.BLUE);
-                        break;
-                    case ALONE:
-                        rain(c, t, 90, "|");
-                        c.sprite(60, 6, C.WHITE, " ____ ", "|BUS |", "|STOP|", "  ||  ", "  ||  ", "  ||  ", "  ||  ", "  ||  ");
-                        person(c, (int) (50 * Art.ease(t / 110.0)), 10, "(T_T)", C.CYAN);
-                        break;
-                    case CART:
-                        c.sprite(34, 2, C.YELLOW, "\\ | /", "- O -", "/ | \\");
-                        c.sprite((int) (30 * Art.ease(t / 60.0)), 9, C.BROWN, CART);
-                        person(c, 78 - (int) (34 * Art.ease((t - 30) / 60.0)), 10, "(^-^)", C.PINK);
-                        break;
-                    case MIRACLE:
-                        c.sprite(32, 7, C.WHITE, " _______ ", "[_______]", "|       |", "| $ $ $ |", "|_______|");
-                        for (int i = 0; i < 6; i++) c.put(34 + i % 5, (t + i * 4) % 9, "($)", C.YELLOW);
-                        for (int i = 0; i < 6; i++) person(c, (i < 3 ? i * 9 + 2 : i * 9 + 22), 11 - (t / 5 + i) % 2, "(;u;)", i % 2 == 0 ? C.PINK : C.CYAN);
-                        break;
-                    case HOLLOW:
-                        c.center(2, t % 20 < 17 ? "M E G A - S I P" : "M E G A - S  P", C.RED);
-                        for (int i = 0; i < 8; i++) c.put((i * 10 + t / 2) % Canvas.W, 6, "[_]", C.DIM);
-                        c.put(0, 7, Screen.rep("=o", 38), C.DIM);
-                        person(c, 35, 10, "(-_-)", C.PURPLE);
-                        break;
-                    case QUIET:
-                        for (int i = 0; i < 20; i++) c.put((i * 37) % Canvas.W, i % 7, (t / 8 + i) % 5 == 0 ? "*" : ".", C.WHITE);
-                        c.sprite(36, 6 - (t / 8) % 2, C.WHITE, " ) ) ");
-                        c.sprite(34, 8, C.BROWN, " _______ ", "|       |]", " \\_____/ ");
-                        c.sprite(50, 11, C.YELLOW, CAT);
-                        c.put(57, 10 - (t / 10) % 3, "z", C.CYAN);
-                        break;
-                    case HOME:
-                        for (int i = 0; i < 9; i++) c.put((i * 11 + t / 7) % Canvas.W, 13 - (t / 3 + i * 4) % 13, "<3", C.PINK);
-                        person(c, 8 + (int) (20 * Art.ease(t / 70.0)), 10, "(;_;)", C.RED);
-                        person(c, 44, 10, "(^_^)", C.CYAN);
-                        c.sprite(56, 11, C.YELLOW, CAT);
-                        break;
-                    default:
-                        if (t % 8 == 0 && t < 130) p.burst(6 + r.nextInt(66), 2 + r.nextInt(7), 60);
-                        p.step(c);
-                        for (int x = 2; x < 74; x += 8) c.sprite(x, (t / 6 + x) % 2, C.RED, "(@)");
-                        for (int i = 0; i < 8; i++) person(c, i * 9 + 2, 11 - (t / 4 + i) % 2, "\\(^o^)/", i % 2 == 0 ? C.GREEN : C.PINK);
-                }
-                c.put(0, 14, Screen.rep("=", Canvas.W), C.WHITE);
-                if (t > 40) c.center(17, e.one.substring(0, Math.min(e.one.length(), t - 40)), C.WHITE);
-                if (t > 90) c.center(19, e.two.substring(0, Math.min(e.two.length(), t - 90)), C.WHITE);
-                if (t > 140) c.center(21, "~ " + e.title + " ~", e.color);
+    static boolean fight(String foe, int max, int dmg) {
+        int foeHp = max;
+        String log = "A wild " + foe + " appears!";
+        while (hp > 0 && foeHp > 0) {
+            final int fh = foeHp; final String msg = log;
+            Painter p = (c, t) -> {
+                c.put(3, 1, name + " " + bar(hp, maxHp) + " " + hp, C.GREEN);
+                c.put(3, 2, foe + " " + bar(fh, max) + " " + fh, C.RED);
+                entity(c, 54, 8, t); hero(c, 12, t);
+                c.center(5, msg, C.YELLOW);
             };
-            Art.play(e.title, 170, scene);
-            Canvas last = new Canvas();
-            scene.paint(last, 171);
-            Screen.draw(e.title, last.lines());
-            Screen.pause();
+            Canvas c = new Canvas();
+            p.paint(c, 0);
+            c.put(3, 16, "[1] Syntax Smash (skill)     [2] DDoS (50% for 50)", C.WHITE);
+            c.put(3, 18, "[3] Red Bull (+30 HP)        [4] Rubber Duck (+sanity, small hit)", C.WHITE);
+            c.put(3, 20, "[5] Refactor (next hit x2)   [6] Git revert (run, d20)", C.WHITE);
+            int m = Screen.choose("COMBAT: " + foe, c.lines(), 1, 6), hit = 0;
+            picks++;
+            if (m == 6 && roll("ESCAPE", code / 5, 12)) return false;
+            if (m == 1) hit = R.nextInt(10) + code + (inv.contains("Keyboard") ? 10 : 0);
+            if (m == 2) hit = R.nextBoolean() ? 50 : 0;
+            if (m == 3 && inv.remove("Red Bull")) change(30, 0);
+            if (m == 4) { hit = 5; change(0, 8); }
+            if (hit > 0 && focused) { hit *= 2; focused = false; }
+            if (m == 5) focused = true;
+            final int h = hit;
+            Particles boom = new Particles("*#@+01", 0.07);
+            Art.play("COMBAT: " + foe, 45, (cv, t) -> {
+                p.paint(cv, t);
+                if (h > 30 && t > 15 && t < 28) cv.put(t % 2 == 0 ? 2 : 70, 6, "!!BOOM!!", C.YELLOW);
+                if (h > 0 && t < 15) cv.put(18 + (int) (36 * Art.ease(t / 15.0)), 10, "==>>", C.CYAN);
+                if (h > 0 && t == 15) boom.burst(58, 10, 30 + h);
+                boom.step(cv);
+                if (t > 15) cv.center(7, h > 0 ? "-" + h + " !!" : "no damage", C.PINK);
+            });
+            foeHp -= hit;
+            log = m == 5 ? "You refactor. Next hit doubles." : hit > 0 ? "You dealt " + hit + "." : "Nothing landed.";
+            if (foeHp > 0) { hp -= dmg; log += " " + foe + " hits you for " + dmg + "."; }
         }
+        if (hp <= 0) { end = End.DEATH; return false; }
+        code += 5;
+        say("VOID", "TARGET TERMINATED. " + foe + " is gone.", "+5 coding skill.");
+        return true;
     }
 
-    // =====================================================================
-    //  MODEL
-    // =====================================================================
-
-    enum Ingredient {
-        BLACK_TEA("Black Tea", C.BROWN, "~"), GREEN_TEA("Green Tea", C.GREEN, "~"),
-        MILK("Milk", C.WHITE, "="), OAT_MILK("Oat Milk", C.YELLOW, "="),
-        TARO("Taro", C.PURPLE, "%"), MATCHA("Matcha", C.GREEN, "%"),
-        STRAWBERRY("Strawberry", C.RED, "*"), MANGO("Mango", C.YELLOW, "*"),
-        BROWN_SUGAR("Brown Sugar", C.BROWN, ":"), TAPIOCA("Tapioca", C.PURPLE, "o"),
-        CHEESE_FOAM("Cheese Foam", C.WHITE, "^"), JELLY("Coconut Jelly", C.CYAN, "#"),
-        COFFEE("Coffee", C.BROWN, "@"), HONEY("Honey", C.YELLOW, "+");
-
-        final String label, color, fill;
-        Ingredient(String label, String color, String fill) {
-            this.label = label; this.color = color; this.fill = fill;
-        }
-    }
-
-    enum Drink {
-        CLASSIC("Classic Milk Tea", 1, 4, "BLACK_TEA MILK"),
-        BOBA("Pearl Milk Tea", 1, 5, "BLACK_TEA MILK TAPIOCA"),
-        TARO("Taro Milk Tea", 1, 5, "TARO MILK TAPIOCA"),
-        MATCHA("Matcha Latte", 2, 5, "MATCHA MILK"),
-        STRAWBERRY("Strawberry Boba", 2, 6, "STRAWBERRY MILK TAPIOCA"),
-        SUGAR("Brown Sugar Boba", 3, 6, "BROWN_SUGAR MILK TAPIOCA"),
-        MANGO("Mango Green Tea", 3, 6, "GREEN_TEA MANGO JELLY"),
-        HONEY("Honey Green Tea", 4, 5, "GREEN_TEA HONEY"),
-        FOAM("Cheese Foam Tea", 4, 6, "BLACK_TEA CHEESE_FOAM"),
-        DIRTY("Dirty Boba Latte", 5, 7, "COFFEE MILK BROWN_SUGAR TAPIOCA"),
-        CLOUD("Taro Cloud", 6, 7, "TARO OAT_MILK CHEESE_FOAM JELLY");
-
-        final String label;
-        final int unlockDay, price;
-        final List<Ingredient> recipe = new ArrayList<>();
-        Drink(String label, int unlockDay, int price, String parts) {
-            this.label = label; this.unlockDay = unlockDay; this.price = price;
-            for (String p : parts.split(" ")) recipe.add(Ingredient.valueOf(p));
-        }
-
-        String recipeText() {
-            List<String> names = new ArrayList<>();
-            for (Ingredient i : recipe) names.add(i.label);
-            return String.join(" + ", names);
-        }
-    }
-
-    enum Type {
-        REGULAR("Regular", "(^_^)", "  _  ", C.CYAN, 30, 1, 1.0,
-                "Hi! Can I get a drink?", "Perfect, thank you!", "Hmm, not quite."),
-        STUDENT("Student", "(o_o)", " [=] ", C.BLUE, 26, 0, 1.0,
-                "Exam in ten minutes, help!", "You saved my grade!", "I'll fail AND be thirsty."),
-        GRANNY("Granny", "(@v@)", " ~~~ ", C.PINK, 45, 2, 1.0,
-                "Take your time, dear.", "Lovely, just lovely.", "Oh... that's all right, dear."),
-        GRUMPY("Grumpy", "(-_-)", " ___ ", C.BROWN, 20, 2, 1.0,
-                "Make it quick.", "...Fine. It's good.", "Unbelievable."),
-        VIP("VIP", "(B-B)", " $$$ ", C.YELLOW, 25, 5, 1.5,
-                "I expect perfection.", "Exquisite!", "I expected better."),
-        CRITIC("Food Critic", "(0.0)", " ,^, ", C.PURPLE, 28, 6, 2.0,
-                "I write for Sip Weekly. Impress me.", "Five stars in my column!", "My readers will hear of this.");
-
-        final String label, face, hat, color, hello, happy, angry;
-        final int patience, tip;
-        final double scoreBoost;
-        Type(String label, String face, String hat, String color, int patience, int tip,
-             double scoreBoost, String hello, String happy, String angry) {
-            this.label = label; this.face = face; this.hat = hat; this.color = color;
-            this.patience = patience; this.tip = tip; this.scoreBoost = scoreBoost;
-            this.hello = hello; this.happy = happy; this.angry = angry;
-        }
-    }
-
-    enum Event {
-        SUNNY("Sunny Day", "A calm day. Nothing special."),
-        RAINY("Rainy Day", "Fewer customers, but each tips $1 extra."),
-        RUSH("Rush Hour", "Two extra customers today!"),
-        HEATWAVE("Heatwave", "Everyone wants FULL ice (from Day 3)."),
-        FESTIVAL("Night Market Festival", "Drinks sell for $1 more."),
-        CRITIC("Critic in Town", "A food critic will visit. Double points!");
-
-        final String label, text;
-        Event(String label, String text) { this.label = label; this.text = text; }
-    }
-
-    enum Upgrade {
-        SEALER("Turbo Cup Sealer", 25, "+8 seconds of customer patience"),
-        TIPJAR("Cute Tip Jar", 30, "+$1 tip on every correct drink"),
-        POSTER("Recipe Poster", 35, "Recipes are always shown"),
-        PLUSH("Lucky Boba Plush", 40, "Your first mistake each day keeps your streak");
-
-        final String label, text;
-        final int cost;
-        Upgrade(String label, int cost, String text) { this.label = label; this.cost = cost; this.text = text; }
-    }
-
-    enum Achievement {
-        FIRST("First Pour", "Serve your first correct drink"),
-        STREAK5("On a Roll", "5 correct drinks in a row"),
-        STREAK12("Unstoppable", "12 correct drinks in a row"),
-        SPEED("Lightning Hands", "Finish an order in under 6 seconds"),
-        PERFECT("Flawless Day", "No mistakes for a whole day"),
-        CRITIC("Critic's Choice", "Impress the food critic"),
-        SHOPPER("Renovator", "Buy your first upgrade"),
-        RENT("Rent Paid!", "Survive the whole week"),
-        TYCOON("Boba Tycoon", "Score 6000 points in one run");
-
-        final String label, text;
-        Achievement(String label, String text) { this.label = label; this.text = text; }
-    }
-
-    static final class Customer {
-        final String name;
-        final Type type;
-        final Drink drink;
-        int sugar = -1;     // -1 means "no preference"
-        char ice = ' ';
-        Customer(String name, Type type, Drink drink) { this.name = name; this.type = type; this.drink = drink; }
-    }
-
-    static final class Profile {
-        String name;
-        int bestScore, games, served;
-        final Set<Achievement> achievements = EnumSet.noneOf(Achievement.class);
-        Profile(String name) { this.name = name; }
-    }
-
-    // =====================================================================
-    //  SAVE DATA (plain text file)
-    // =====================================================================
-
-    static final class SaveData {
-        private static final File FILE = new File("barista_save.properties");
-        private final Properties data = new Properties();
-
-        SaveData() {
-            if (!FILE.exists()) return;
-            try (InputStream in = new FileInputStream(FILE)) {
-                data.load(in);
-            } catch (IOException e) {
-                System.out.println("Could not read save file: " + e.getMessage());
-                Screen.pause();
-            }
-        }
-
-        boolean exists(String name) { return data.containsKey(name + ".best"); }
-
-        Profile load(String name) {
-            Profile p = new Profile(name);
-            p.bestScore = number(name + ".best");
-            p.games = number(name + ".games");
-            p.served = number(name + ".served");
-            for (String s : data.getProperty(name + ".ach", "").split(",")) {
-                for (Achievement a : Achievement.values()) if (a.name().equals(s)) p.achievements.add(a);
-            }
-            return p;
-        }
-
-        private int number(String key) {
-            try { return Integer.parseInt(data.getProperty(key, "0")); }
-            catch (NumberFormatException e) { return 0; }
-        }
-
-        void save(Profile p) {
-            data.setProperty(p.name + ".best", "" + p.bestScore);
-            data.setProperty(p.name + ".games", "" + p.games);
-            data.setProperty(p.name + ".served", "" + p.served);
-            List<String> ach = new ArrayList<>();
-            for (Achievement a : p.achievements) ach.add(a.name());
-            data.setProperty(p.name + ".ach", String.join(",", ach));
-            try (OutputStream out = new FileOutputStream(FILE)) {
-                data.store(out, "Barista Boba Shop save");
-            } catch (IOException e) {
-                System.out.println("Could not save: " + e.getMessage());
-                Screen.pause();
-            }
-        }
-
-        List<Profile> ranking() {
-            List<Profile> all = new ArrayList<>();
-            for (String k : data.stringPropertyNames()) {
-                if (k.endsWith(".best")) all.add(load(k.substring(0, k.length() - 5)));
-            }
-            all.sort((a, b) -> b.bestScore - a.bestScore);
-            return all;
-        }
-    }
-
-    // =====================================================================
-    //  GAME CONTROLLER
-    // =====================================================================
-
-    static final class Game {
-        static final int DAYS = 7;
-        static final int RENT = 200;
-        private static final String[] NAMES = { "Alice", "Bob", "Charlie", "Diana", "Edward", "Fiona",
-            "George", "Zoe", "Mika", "Jun", "Paolo", "Bea", "Kenji", "Liza" };
-
-        private final SaveData saves = new SaveData();
-        private final Random random = new Random();
-        private Profile player;
-
-        // state of the current run
-        private final Set<Upgrade> upgrades = EnumSet.noneOf(Upgrade.class);
-        private int money, score, streak, reputation, day;
-        private int made, missed, earned, dayScore;
-        private boolean quit, shield;
-        private Story story;
-
-        void start() {
-            if (Screen.color) System.out.print("\u001B[2J\u001B[3J");
-            Art.intro();
-            while (true) {
-                List<String> m = new ArrayList<>(Screen.block(C.PINK, Art.LOGO));
-                m.add("");
-                m.add(player == null ? C.paint(C.DIM, "Not logged in")
-                                     : C.paint(C.GREEN, "Barista: " + player.name + "  |  Best: " + player.bestScore));
-                m.add("");
-                m.addAll(Screen.block(C.WHITE,
-                    "[1] Open the Shop      [5] Recipe Book",
-                    "[2] Tutorial           [6] Achievements",
-                    "[3] Login / Register   [7] Settings",
-                    "[4] Leaderboard        [8] Exit"));
-                switch (Screen.choose("MILK TEA SIMULATOR - Deluxe", m, 1, 8)) {
-                    case 1: play(); break;
-                    case 2: tutorial(); break;
-                    case 3: login(); break;
-                    case 4: leaderboard(); break;
-                    case 5: recipeBook(DAYS); break;
-                    case 6: achievements(); break;
-                    case 7: settings(); break;
-                    default:
-                        Screen.page("See you soon!", C.paint(C.YELLOW, "Thanks for playing!"), "", "( ^_^)/");
-                        return;
+    static void step() {
+        int n;
+        switch (at) {
+            case "CUBICLE":
+                n = menu("YOUR CUBICLE", at, "Red errors bleed down your screen. Something is deploying at dawn.",
+                    "Fix the code", "Loot the desk", "Dark hallway", "Sleep (give up)");
+                if (n == 1) { if (once("fix")) { code += 5; change(0, -5); say(at, "It was calling summon_demon() recursively.", "You add a semicolon. +5 skill."); } else say(at, "It compiles. That is somehow worse."); }
+                if (n == 2) { if (once("desk")) { inv.add("Badge"); inv.add("Donut"); say(at, "You take your ID Badge and a stale Donut."); } else say(at, "Only sticky notes that say HELP."); }
+                if (n == 3) at = "HALLWAY";
+                if (n == 4) end = End.QUIET;
+                break;
+            case "HALLWAY":
+                if (R.nextInt(10) > 5 && once("meet")) {
+                    n = menu("!!! WARNING !!!", "ENTITY", "The Null Entity manifests, a vortex of broken pixels.", "Run!", "Throw coffee", "Say 'Hello World'");
+                    if (n == 1) say("ENTITY", "You barely escape.");
+                    if (n == 2) { change(-20, -5); say("ENTITY", "It is furious. -20 HP."); }
+                    if (n == 3) { charm += 5; love += 5; say("ENTITY", "It pauses. Nobody has greeted it in years."); }
+                    break;
                 }
-            }
-        }
-
-        // ---------- menus ----------
-
-        private void login() {
-            Screen.draw("WHO IS BREWING?", Arrays.asList("Type your name.", "",
-                "A new name creates a new profile.", "Leave it blank to go back."));
-            String name = Screen.ask("Name");
-            if (name.isEmpty()) return;
-            if (!name.matches("[A-Za-z0-9_]{1,12}")) {
-                Screen.page("Invalid name", "Use 1-12 letters, numbers or underscores.");
-                return;
-            }
-            boolean known = saves.exists(name);
-            player = saves.load(name);
-            saves.save(player);
-            Screen.page("Hello!", (known ? "Welcome back, " : "Profile created, ") + name + "!");
-        }
-
-        private void tutorial() {
-            Screen.page("TUTORIAL 1/4 - Your goal",
-                "You run a milk tea shop for " + DAYS + " days.",
-                "", "On the last night the landlord collects " + C.paint(C.YELLOW, "$" + RENT + " rent") + ".",
-                "Serve drinks correctly to earn money and tips.");
-            Screen.page("TUTORIAL 2/4 - Taking orders",
-                "Each ingredient has a number on the shelf.",
-                "", "Type the numbers with spaces:   " + C.paint(C.CYAN, "1 3 10"),
-                "or the names with commas:       " + C.paint(C.CYAN, "black tea, milk, tapioca"),
-                "", "Extra or missing ingredients ruin the drink.",
-                "Type " + C.paint(C.CYAN, "r") + " for the recipe book, " + C.paint(C.CYAN, "q") + " to quit the run.");
-            Screen.page("TUTORIAL 3/4 - Scoring",
-                "Faster drinks earn more points.",
-                "If patience runs out, you still sell the drink but get no tip.",
-                "", "Correct drinks in a row build a " + C.paint(C.PINK, "STREAK") + " bonus.",
-                "From Day 3, customers also choose sugar and ice.",
-                "Between days you can buy upgrades. Spend wisely: rent is coming!");
-
-            // hands-on practice
-            Customer c = new Customer("Coach Mika", Type.GRANNY, Drink.BOBA);
-            while (true) {
-                Screen.draw("TUTORIAL 4/4 - Try it!", orderScreen(c, true));
-                String in = Screen.ask("Ingredients (or 'skip')");
-                if (in.equalsIgnoreCase("skip")) return;
-                Set<Ingredient> got = parse(in);
-                if (got != null && got.equals(EnumSet.copyOf(c.drink.recipe))) break;
-                Screen.page("Almost!", "The recipe is: " + c.drink.recipeText(), "", "Hint: type  1 3 10");
-            }
-            Art.brew(c.drink.recipe);
-            Art.reaction(c, true, "You're a natural!");
-            Screen.page("Tutorial complete", "You're ready. Open the shop from the main menu!");
-        }
-
-        private void recipeBook(int upToDay) {
-            List<String> rows = new ArrayList<>();
-            for (Drink d : Drink.values()) {
-                String left = Screen.pad(d.label, 18) + "$" + d.price + "  ";
-                rows.add(Screen.pad(C.paint(C.PINK, left), 22)
-                    + (d.unlockDay <= upToDay ? d.recipeText() : C.paint(C.DIM, "unlocks on day " + d.unlockDay)));
-            }
-            int w = 0;
-            for (String r : rows) w = Math.max(w, Screen.strip(r).length());
-            for (int i = 0; i < rows.size(); i++) rows.set(i, Screen.pad(rows.get(i), w));
-            Screen.draw("RECIPE BOOK", rows);
-            Screen.pause();
-        }
-
-        private void leaderboard() {
-            List<String> rows = new ArrayList<>();
-            List<Profile> all = saves.ranking();
-            for (int i = 0; i < Math.min(10, all.size()); i++) {
-                Profile p = all.get(i);
-                rows.add(C.paint(i == 0 ? C.YELLOW : C.WHITE,
-                    String.format("%2d. %-12s %6d pts", i + 1, p.name, p.bestScore)));
-            }
-            if (rows.isEmpty()) rows.add("No baristas yet. Be the first!");
-            Screen.draw("LEADERBOARD", rows);
-            Screen.pause();
-        }
-
-        private void achievements() {
-            List<String> rows = new ArrayList<>();
-            for (Achievement a : Achievement.values()) {
-                boolean has = player != null && player.achievements.contains(a);
-                String row = String.format("%s %-16s %-36s", has ? "[*]" : "[ ]", a.label, a.text);
-                rows.add(C.paint(has ? C.GREEN : C.DIM, row));
-            }
-            if (player != null) rows.add("Drinks served all-time: " + player.served + "   Runs: " + player.games);
-            Screen.draw("ACHIEVEMENTS", rows);
-            Screen.pause();
-        }
-
-        private void settings() {
-            int n = Screen.choose("SETTINGS", Screen.block(C.WHITE,
-                "[1] Animation: normal", "[2] Animation: fast", "[3] Animation: off",
-                "[4] Toggle color", "[5] Back"), 1, 5);
-            if (n == 1) Screen.speed = 100;
-            if (n == 2) Screen.speed = 40;
-            if (n == 3) Screen.speed = 0;
-            if (n == 4) Screen.color = !Screen.color;
-        }
-
-        // ---------- the week ----------
-
-        private void play() {
-            if (player == null) login();
-            if (player == null) return;
-            upgrades.clear();
-            money = 0; score = 0; streak = 0; reputation = 3; quit = false;
-            story = new Story();
-
-            Art.openingStory(player.name);
-
-            for (day = 1; day <= DAYS && !quit && reputation > 0; day++) {
-                int[] effect = story.chapter(day);
-                money = Math.max(0, money + effect[0]);
-                reputation = Math.max(1, Math.min(5, reputation + effect[1]));
-                runDay();
-                if (quit || reputation == 0) break;
-                if (day == 4) Art.midWeek(money);
-                if (day < DAYS) shop();
-            }
-            finish();
-        }
-
-        private void runDay() {
-            Event event = day == 1 ? Event.SUNNY
-                : day == DAYS ? Event.CRITIC
-                : Event.values()[random.nextInt(Event.values().length)];
-            made = missed = earned = dayScore = 0;
-            shield = upgrades.contains(Upgrade.PLUSH);
-            Art.sunrise(day, event);
-
-            int count = 4 + day / 3;
-            if (event == Event.RUSH) count += 2;
-            if (event == Event.RAINY) count -= 1;
-            int criticAt = event == Event.CRITIC ? random.nextInt(count) : -1;
-
-            for (int i = 0; i < count && !quit && reputation > 0; i++) {
-                serve(newCustomer(event, i == criticAt), event, i + 1, count);
-            }
-            if (quit) return;
-            if (missed == 0 && made > 0) unlock(Achievement.PERFECT);
-            saves.save(player);
-            Art.nightClose(day, earned, money);
-            Screen.page("Day " + day + " closed",
-                C.paint(C.GREEN, "Correct drinks : " + made),
-                C.paint(C.RED, "Mistakes       : " + missed),
-                "Money today    : $" + earned,
-                "Points today   : " + dayScore,
-                "", "Wallet: $" + money + " / rent $" + RENT,
-                "Reputation: " + hearts());
-        }
-
-        private Customer newCustomer(Event event, boolean critic) {
-            Type type = Type.REGULAR;
-            if (critic) type = Type.CRITIC;
-            else if (day > 1) type = Type.values()[random.nextInt(Type.CRITIC.ordinal())];
-            List<Drink> menu = new ArrayList<>();
-            for (Drink d : Drink.values()) if (d.unlockDay <= day) menu.add(d);
-            Customer c = new Customer(NAMES[random.nextInt(NAMES.length)], type,
-                                      menu.get(random.nextInt(menu.size())));
-            if (day >= 3) {
-                c.sugar = random.nextInt(5) * 25;
-                c.ice = event == Event.HEATWAVE ? 'f' : "nlf".charAt(random.nextInt(3));
-            }
-            return c;
-        }
-
-        private String hearts() {
-            return C.paint(C.RED, Screen.rep("<3 ", reputation)) + C.paint(C.DIM, Screen.rep("-- ", 5 - reputation));
-        }
-
-        private List<String> orderScreen(Customer c, boolean showRecipe) {
-            List<String> f = new ArrayList<>(Art.person(c, false));
-            f.add(C.paint(c.type.color, c.name + " the " + c.type.label) + ": \"" + c.type.hello + "\"");
-            f.add("");
-            f.add(C.paint(C.BOLD + C.PINK, "ORDER: " + c.drink.label));
-            if (c.sugar >= 0) f.add("Sugar " + c.sugar + "%  |  Ice: " + iceName(c.ice));
-            f.add(showRecipe ? C.paint(C.GREEN, "Recipe: " + c.drink.recipeText())
-                             : C.paint(C.DIM, "Recipe hidden - type r to peek"));
-            f.add("");
-            f.add(C.paint(C.BROWN, "---------------------- INGREDIENT SHELF ----------------------"));
-            Ingredient[] all = Ingredient.values();
-            for (int i = 0; i < all.length; i += 4) {
-                String row = "";
-                for (int j = i; j < i + 4; j++) {
-                    row += j < all.length
-                        ? Screen.pad(C.paint(all[j].color, String.format("[%2d] %s", j + 1, all[j].label)), 19)
-                        : Screen.rep(" ", 19);
+                n = menu("THE DARK HALLWAY", at, "The floor texture flickers. Doors everywhere.",
+                    "Server farm", "Break room", "CEO office", "Legacy basement", "Cubicle", "QA lab", "Rooftop", "Bug hunt");
+                if (n == 8) bugHunt();
+                else if (n == 1 && !inv.contains("Badge")) say(at, "ACCESS DENIED. You need your ID Badge.");
+                else at = new String[] { "SERVERS", "BREAK", "CEO", "BASEMENT", "CUBICLE", "QA", "ROOF" }[n - 1];
+                break;
+            case "BREAK":
+                n = menu("THE BREAK ROOM", at, "An intern shivers beside a pot of black sludge.",
+                    "Drink sludge", "Smash vending machine", "Talk to intern", "Leave", "Give intern the Donut", "Chat with Pip", "Vending shop");
+                if (n == 1) { change(-10, 20); say(at, "Tastes like motor oil and deadlines."); }
+                if (n == 2) { inv.add("Red Bull"); if (once("vend")) code += 10; change(-5, 0); say(at, "CRASH! One Red Bull. Glass in your knuckles."); }
+                if (n == 3) { inv.add("Root USB"); say(at, "Intern: I tried to exit vim. I have been here 40 years.", "Take the root key. Please, do not forget me."); }
+                if (n == 6) chat("Pip", PIP, C.GREEN);
+                if (n == 7) shop();
+                if (n == 4) at = "HALLWAY";
+                if (n == 5) { if (inv.remove("Donut")) { once("friend"); change(0, 15); say(at, "Intern: Nobody ever shares. My name is Pip.", "I am coming with you."); } else say(at, "You have no Donut to give."); }
+                break;
+            case "QA":
+                n = menu("THE QA LAB", at, "Tess, the last tester, is buried under 4,000 bug tickets.", "Help triage", "Mock her tickets", "Squash the queen bug", "Leave", "Chat with Tess");
+                if (n == 5) chat("Tess", TESS, C.PINK);
+                if (n == 1) { if (once("tess")) { change(0, -10); say(at, "Six hours. Tess cries: someone finally read them.", "Tess: When you ship, I will sign off."); } else say(at, "Tess is napping at last."); }
+                if (n == 2) { change(0, -15); done.remove("tess"); say(at, "Tess: Works on my machine, huh? Get out."); }
+                if (n == 3 && fight("Heisenbug", 60, 8)) inv.add("Red Bull");
+                if (n == 4) at = "HALLWAY";
+                break;
+            case "ROOF":
+                n = menu("THE ROOFTOP", at, "Real stars. For a minute, nothing is on fire.", "Breathe", "Call home", "Organize a union", "Go back", "Climb the antenna");
+                if (n == 5) { if (roll("CLIMB", code / 5, 13)) { if (once("antenna")) coins += 12; change(0, 15); say(at, "Signal! The view is worth it."); } else change(-15, 0); }
+                if (n == 1) { change(10, 15); say(at, "You breathe until your hands stop shaking."); }
+                if (n == 2) { if (once("call")) { change(0, 30); say(at, "Mom: Have you eaten? Come home soon, ha?", "You promise. You mean it."); } else say(at, "Straight to voicemail. You listen twice."); }
+                if (n == 3) { if (done.contains("friend") && done.contains("tess")) end = End.UNION; else say(at, "A union needs more than one person.", "Make some friends downstairs first."); }
+                if (n == 4) at = "HALLWAY";
+                break;
+            case "SERVERS":
+                n = menu("THE SERVER FARM", at, "Freezing. In the center hums the MAINFRAME.", "Hack mainframe", "Destroy servers", "Search parts", "Leave");
+                if (n == 1) {
+                    if (!inv.contains("Root USB")) { fight("Security Bot", 30, 5); break; }
+                    int k = menu("ROOT ACCESS", at, "Two commands blink. A third needs friends.", "escape.exe", "sudo rm -rf /", "Send Pip home, stay behind", "Ship it together", "Not yet");
+                    if (k == 1) end = End.ESCAPE;
+                    if (k == 2) end = End.DESTRUCTOR;
+                    if (k == 3) { if (done.contains("friend")) end = End.SACRIFICE; else say(at, "You know nobody to send."); }
+                    if (k == 4) { if (done.contains("friend") && done.contains("tess") && love >= 10) end = End.TOGETHER; else say(at, "You need Pip, Tess and the Entity on your side."); }
                 }
-                f.add(row);
-            }
-            return f;
-        }
-
-        private static String iceName(char ice) {
-            return ice == 'n' ? "none (n)" : ice == 'l' ? "less (l)" : "full (f)";
-        }
-
-        /** Returns null if anything typed is not a real ingredient. */
-        private static Set<Ingredient> parse(String input) {
-            Set<Ingredient> out = EnumSet.noneOf(Ingredient.class);
-            String in = input.toLowerCase().trim();
-            String[] parts = in.matches("[0-9 ,]+") ? in.split("[ ,]+") : in.split("\\s*,\\s*");
-            for (String p : parts) {
-                if (p.isEmpty()) continue;
-                Ingredient found = null;
-                for (Ingredient g : Ingredient.values()) {
-                    if (p.equals("" + (g.ordinal() + 1)) || p.equals(g.label.toLowerCase())) found = g;
+                if (n == 2) end = End.HARDWARE;
+                if (n == 3) { inv.add("Keyboard"); say(at, "A Mechanical Keyboard. +10 combat damage. Clack."); }
+                if (n == 4) at = "HALLWAY";
+                break;
+            case "BASEMENT":
+                n = menu("LEGACY CODE BASEMENT", at, "COBOL dust. Spaghetti spiders drop from the ceiling.", "Dive into the code", "Run screaming", "Sneak past the spiders");
+                if (n == 1) { if (fight("Memory Leak", 60, 10)) { say(at, "Behind the leak: a hidden passage."); at = "VOID"; } }
+                else if (n == 2) at = "HALLWAY";
+                else if (roll("SNEAK", charm / 4, 12)) at = "VOID";
+                else change(-12, -6);
+                break;
+            case "CEO":
+                n = menu("CEO'S OFFICE", at, love >= 10 ? "The Entity blushes in binary." : "The Entity screeches in your boss's chair.",
+                    "Attack", "Flirt", "Ask for a raise", "Run", "Ask why it is here", "Sit and talk");
+                if (n == 6) chat("Entity", NULLY, C.PURPLE);
+                if (n == 1 && fight("Null Entity", 200, 20)) end = End.SENIOR;
+                if (n == 2) {
+                    if (charm > 5 || inv.remove("Donut")) { love += 10; say(at, "Entity: println(\"I... LIKE... YOU\");"); at = "DATE"; }
+                    else { change(-20, 0); say(at, "You stutter. It swats you. -20 HP."); }
                 }
-                if (p.equals("boba") || p.equals("pearls")) found = Ingredient.TAPIOCA;
-                if (found == null) return null;
-                out.add(found);
+                if (n == 3) { sanity = 0; say(at, "It laughs for eleven minutes."); }
+                if (n == 4) at = "HALLWAY";
+                if (n == 5) { if (once("why")) { love += 10; say(at, "Entity: I WAS A FEATURE. THEY CUT ME.", "NOBODY EVEN CLOSED MY TICKET."); } else say(at, "It is still thinking about that."); }
+                break;
+            case "DATE":
+                n = menu("DINNER AT THE END OF THE UNIVERSE", at, "'WHAT IS YOUR DESIRED RETURN TYPE?'",
+                    "Void. I want nothing but you.", "Integer. You're my one.", "String. Hear my tale.");
+                love += n == 1 ? 20 : n == 2 ? 10 : 5;
+                if (love >= 30) end = End.ROMANCE;
+                else { say(at, "Nice dinner. It has commitment issues."); at = "CEO"; }
+                break;
+            default:
+                n = menu("THE VOID", "VOID", "Only raw bytecode, and a Developer Console.", "Rewrite reality", "Jump into the abyss", "Climb back");
+                if (n == 1) end = End.GODMODE;
+                if (n == 2) end = End.OVERFLOW;
+                if (n == 3) at = "HALLWAY";
+        }
+    }
+
+    enum End {
+        QUIET("QUIET QUITTING", "You sleep under the desk.", "You are now a comment in the code.", C.DIM, 0),
+        ESCAPE("HELLO WORLD", "You wake in your own bed.", "Why is there binary on your arm?", C.CYAN, 1),
+        DESTRUCTOR("DESTRUCTOR", "The universe crashes.", "You won, but at what cost?", C.RED, 2),
+        HARDWARE("HARDWARE ISSUE", "The simulation freezes.", "One frame. Forever.", C.BLUE, 3),
+        SENIOR("THE SENIOR DEVELOPER", "You take the CEO chair.", "You are the monster now. Get back to work.", C.PURPLE, 2),
+        ROMANCE("MERGED BRANCHES", "You marry the Null Entity.", "Your children are beautiful little glitches.", C.PINK, 4),
+        GODMODE("GOD MODE", "Horror is now a farming game.", "Enjoy your corn.", C.GREEN, 5),
+        OVERFLOW("STACK OVERFLOW", "You fall forever.", "Recursion without a base case.", C.PURPLE, 6),
+        DEATH("RUNTIME ERROR", "Your HP hit zero.", "Garbage collection claims you.", C.RED, 0),
+        BSOD("BLUE SCREEN", "Your mind broke.", "All you hear is static.", C.BLUE, 3),
+        FRIDAY("FRIDAY DEPLOY", "Dawn. It ships untested.", "Every screen on Earth turns red.", C.RED, 2),
+        SACRIFICE("THE LAST COMMIT", "Pip walks out into the sunrise.", "You stay, so someone could leave.", C.YELLOW, 1),
+        UNION("WE LOG OFF AT FIVE", "Pip, Tess and you hold the line.", "The deploy waits for Monday.", C.GREEN, 4),
+        TOGETHER("SHIP IT TOGETHER", "Green build. No one left behind.", "The Entity gets its feature. Everyone goes home.", C.YELLOW, 4);
+
+        final String title, one, two, color; final int style;
+        End(String title, String one, String two, String color, int style) {
+            this.title = title; this.one = one; this.two = two; this.color = color; this.style = style;
+        }
+    }
+
+    static void finale(End e) {
+        Particles p = new Particles("*+o<3", 0.05);
+        Painter s = (c, t) -> {
+            switch (e.style) {
+                case 0: for (int i = 0; i < 40; i++) c.put((i * 23) % 76, (i + t / 5) % 13, ".", C.DIM);
+                    face(c, 35, 10, t < 70 ? "(u_u)" : "(x_x)", e.color); break;
+                case 1: int up = (int) (8 * Art.ease(t / 100.0));
+                    c.sprite(33, 11 - up, C.YELLOW, "  \\ | /  ", " -- O -- ", "  / | \\  ");
+                    face(c, (int) (60 * Art.ease(t / 130.0)), 10, "(;u;)", C.CYAN); break;
+                case 2: if (t % 10 == 0 && t < 120) p.burst(8 + R.nextInt(60), 3 + R.nextInt(8), 50);
+                    for (int x = 0; x < 76; x++) for (int y = 0; y < 1 + (x * 7 + t / 3) % 5; y++) c.put(x, 13 - y, y > 2 ? "'" : "^", y > 2 ? C.YELLOW : C.RED); break;
+                case 3: for (int y = 0; y < 14; y++) c.put(0, y, Screen.rep(R.nextInt(6) == 0 ? "#" : " ", 76), C.BLUE);
+                    c.center(6, ":(   FATAL_EXCEPTION", C.WHITE); break;
+                case 4: if (t % 8 == 0 && t < 130) p.burst(6 + R.nextInt(64), 2 + R.nextInt(6), 55);
+                    for (int i = 0; i < 7; i++) face(c, i * 11 + 2, 11 - (t / 4 + i) % 2, "\\(^o^)/", i % 2 == 0 ? C.GREEN : C.PINK); break;
+                case 5: for (int x = 1; x < 74; x += 5) { int g = (int) (6 * Art.ease((t - x) / 60.0));
+                        for (int y = 0; y < g; y++) c.put(x, 13 - y, y == g - 1 ? "\\|/" : " | ", y == g - 1 ? C.YELLOW : C.GREEN); } break;
+                default: for (int i = 0; i < 12; i++) c.put(36 - i % 3, (t / 2 + i * 3) % 14, "f(f())", i % 2 == 0 ? C.PURPLE : C.CYAN);
+                    face(c, 34, (t / 3) % 12, "(O_O)", C.WHITE);
             }
-            return out.isEmpty() ? null : out;
+            p.step(c);
+            c.put(0, 14, Screen.rep("=", 76), C.WHITE);
+            c.center(16, e.one.substring(0, Math.max(0, Math.min(e.one.length(), t - 30))), C.WHITE);
+            c.center(18, e.two.substring(0, Math.max(0, Math.min(e.two.length(), t - 75))), C.WHITE);
+            if (t > 130) c.center(20, "ENDING " + (e.ordinal() + 1) + "/14: " + e.title, e.color);
+        };
+        Art.play(e.title, 160, s);
+        Canvas c = new Canvas();
+        s.paint(c, 161);
+        Screen.draw(e.title, c.lines());
+        Screen.pause();
+    }
+
+    public static void main(String[] args) {
+        Screen.enableAnsi();
+        for (String a : args) if (a.equals("--plain")) Screen.color = false;
+        Particles p = new Particles("01{};", 0.04);
+        Art.play("Press Enter to init();", 110, (c, t) -> {
+            for (int i = 0; i < 45; i++) c.put((i * 37) % 76, (i * 5 + t / (1 + i % 3)) % 21, i % 2 == 0 ? "1" : "0", C.GREEN);
+            int x = (int) (21 * Art.ease(t / 40.0));
+            c.put(x, 8, " S T A C K    T R A C E ", C.YELLOW);
+            c.put(46 - x, 10, " O D Y S S E Y ", C.PINK);
+            if (t == 42 || t == 70) p.burst(38, 9, 80);
+            p.step(c);
+        });
+        name = Screen.ask("Username").trim();
+        if (name.isEmpty()) name = "Dev";
+        if (name.length() > 12) name = name.substring(0, 12);
+        int k = menu("CHOOSE YOUR CLASS", "CUBICLE", "Who were you before tonight?", "Backend (skill)", "Frontend (charm, 80 HP)", "Full Stack");
+        code = k == 1 ? 20 : k == 2 ? 5 : 10;
+        charm = k == 1 ? 1 : k == 2 ? 20 : 10;
+        if (k == 2) hp = maxHp = 80;
+        say("CUBICLE", "11 PM. Friday. The boss pushed the deploy to dawn.", "The build is haunted, and the doors are locked.", "Get out, " + name + ". Or fix it. You have 45 moves.");
+        while (end == null) {
+            step();
+            clock--;
+            if (end == null && hp > 0 && sanity > 0 && clock > 0 && picks >= nextScene) interlude();
+            if (end == null && hp <= 0) end = End.DEATH;
+            if (end == null && sanity <= 0) end = End.BSOD;
+            if (end == null && clock <= 0) end = End.FRIDAY;
         }
-
-        private void serve(Customer c, Event event, int number, int total) {
-            Art.walkIn(c);
-            boolean peek = day <= 2 || upgrades.contains(Upgrade.POSTER);
-            String warning = "";
-            long start = System.currentTimeMillis();
-            Set<Ingredient> got;
-            while (true) {
-                List<String> f = orderScreen(c, peek);
-                if (!warning.isEmpty()) f.add(C.paint(C.RED, warning));
-                Screen.draw("Day " + day + " | Guest " + number + "/" + total + " | $" + money
-                    + " | Streak x" + streak, f);
-                String in = Screen.ask("Ingredients");
-                if (in.equalsIgnoreCase("q")) { quit = true; return; }
-                if (in.equalsIgnoreCase("r")) { recipeBook(day); continue; }
-                got = parse(in);
-                if (got != null) break;
-                warning = "I don't know that ingredient. Try numbers, like 1 3 10";
-            }
-
-            boolean optionsOk = true;
-            if (c.sugar >= 0) {
-                System.out.println(" Wanted: sugar " + c.sugar + "%, ice " + c.ice);
-                String[] o = Screen.ask("Sugar and ice (example: 50 l)").toLowerCase().split("[ ,%]+");
-                optionsOk = o.length == 2 && o[0].equals("" + c.sugar) && o[1].equals("" + c.ice);
-            }
-            double seconds = (System.currentTimeMillis() - start) / 1000.0;
-
-            Art.brew(new ArrayList<>(got));
-            boolean ingredientsOk = got.equals(EnumSet.copyOf(c.drink.recipe));
-            if (ingredientsOk && optionsOk) success(c, event, seconds);
-            else failure(c, ingredientsOk);
-        }
-
-        private void success(Customer c, Event event, double seconds) {
-            int patience = c.type.patience + (upgrades.contains(Upgrade.SEALER) ? 8 : 0);
-            boolean inTime = seconds <= patience;
-            streak++;
-            made++;
-            player.served++;
-
-            int price = c.drink.price + (event == Event.FESTIVAL ? 1 : 0);
-            int tip = 0;
-            if (inTime) {
-                tip = c.type.tip + (upgrades.contains(Upgrade.TIPJAR) ? 1 : 0) + (event == Event.RAINY ? 1 : 0);
-            }
-            int speedBonus = (int) Math.max(0, 60 * (1 - seconds / patience));
-            int streakBonus = Math.min(50, (streak - 1) * 10);
-            int points = (int) ((100 + speedBonus + streakBonus) * c.type.scoreBoost);
-            money += price + tip;
-            earned += price + tip;
-            score += points;
-            dayScore += points;
-            if (c.type == Type.CRITIC) reputation = Math.min(5, reputation + 1);
-
-            Art.reaction(c, true, inTime ? c.type.happy : "Tasty, but SO slow...");
-            if (streak == 3 || streak == 5 || streak == 8 || streak % 12 == 0) Art.combo(streak);
-            unlock(Achievement.FIRST);
-            if (streak >= 5) unlock(Achievement.STREAK5);
-            if (streak >= 12) unlock(Achievement.STREAK12);
-            if (seconds < 6) unlock(Achievement.SPEED);
-            if (c.type == Type.CRITIC) unlock(Achievement.CRITIC);
-            Screen.page("RECEIPT",
-                Screen.pad(c.drink.label, 22) + "$" + price,
-                Screen.pad("Tip", 22) + "$" + tip,
-                C.paint(C.GREEN, Screen.pad("Total", 22) + "$" + (price + tip)),
-                "",
-                String.format("Time %.1fs of %ds patience", seconds, patience),
-                "Speed +" + speedBonus + "   Streak +" + streakBonus,
-                C.paint(C.YELLOW, "+" + points + " POINTS"));
-        }
-
-        private void failure(Customer c, boolean ingredientsOk) {
-            missed++;
-            if (shield) shield = false;
-            else streak = 0;
-            reputation = Math.max(0, reputation - (c.type == Type.CRITIC ? 2 : 1));
-            Art.reaction(c, false, c.type.angry);
-            Screen.page("What went wrong",
-                ingredientsOk ? "Ingredients were right, but sugar or ice was wrong."
-                              : "Wrong ingredients.",
-                "", "Recipe: " + c.drink.recipeText(),
-                c.sugar >= 0 ? "Wanted: sugar " + c.sugar + "%, ice " + iceName(c.ice) : "",
-                "", "Reputation: " + hearts());
-        }
-
-        private void shop() {
-            while (true) {
-                List<String> rows = new ArrayList<>();
-                Upgrade[] all = Upgrade.values();
-                rows.add(C.paint(C.GREEN, "Wallet: $" + money) + "   (rent due: $" + RENT + ")");
-                rows.add("");
-                for (int i = 0; i < all.length; i++) {
-                    String tag = upgrades.contains(all[i]) ? "SOLD" : "$" + all[i].cost;
-                    rows.add(String.format("[%d] %-18s %-5s %-46s", i + 1, all[i].label, tag, all[i].text));
-                }
-                rows.add("");
-                rows.add("[0] Close up and go home");
-                int n = Screen.choose("SUPPLY SHOP", rows, 0, all.length);
-                if (n == 0) return;
-                Upgrade u = all[n - 1];
-                if (upgrades.contains(u)) Screen.page("Shop", "You already own that.");
-                else if (money < u.cost) Screen.page("Shop", "Not enough money yet.");
-                else {
-                    money -= u.cost;
-                    upgrades.add(u);
-                    unlock(Achievement.SHOPPER);
-                }
-            }
-        }
-
-        private void unlock(Achievement a) {
-            if (!player.achievements.add(a)) return;
-            Art.trophy(a.label);
-            Screen.page("ACHIEVEMENT UNLOCKED", C.paint(C.YELLOW, a.label), a.text);
-        }
-
-        private void finish() {
-            Story.End end = quit ? null : story.judge(reputation, money);
-            if (end != null && end.keepsShop()) unlock(Achievement.RENT);
-            if (score >= 6000) unlock(Achievement.TYCOON);
-            player.games++;
-            boolean record = score > player.bestScore;
-            if (record) player.bestScore = score;
-            saves.save(player);
-
-            if (end != null) {
-                if (end != Story.End.CLOSED) Art.rentDay(money);
-                Story.cutscene(end);
-            }
-            Screen.page(end == null ? "Shift ended early" : end.title,
-                end == null ? "You flip the sign to CLOSED." : "Ending " + (end.ordinal() + 1) + " of 8",
-                "", "Final score: " + score + (record ? C.paint(C.PINK, "   NEW BEST!") : ""),
-                "Wallet: $" + money);
-        }
+        finale(end);
+        Screen.page("GAME OVER", "Ending: " + end.title, "Thanks for playing, " + name + ".");
     }
 }
